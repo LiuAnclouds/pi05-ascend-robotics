@@ -17,7 +17,7 @@
 
 ## Highlights
 
-- **Sub-190 ms End-to-End Inference**: Split-graph `ACT-W16A16` execution (`W8A8` vision-language prefix + FP16 device-resident Euler action loop) reaches **189.97 ms** on Orange Pi AI Pro (Ascend 310P1), **~2.98x faster (-66.43% latency)** than Jetson AGX Orin 64 GB (`565.92 ms`).
+- **Sub-190 ms End-to-End Inference**: Split-graph `ACT-W16A16` execution (`W8A8` vision-language prefix + FP16 device-resident Euler action loop) reaches **189.97 ms** on Orange Pi AI Pro (Ascend 310P1), cutting action denoising latency by **8.48%** and full inference by **3.79%** versus `FULL-W8A8`.
 - **High-Fidelity Hybrid Quantization**: Preserves `99.7938%` action cosine similarity and `1.214 mm` gripper MAE (`2.051 mm` P95) against FP16 across 144 real robot observations (`63.44%` total parameters and `84.22%` Linear weights in INT8).
 - **Decoupled Core & ROS2 Runtime**: Pure Python runtime (`pi05_ascend`) cleanly separated from ROS2 Humble transport nodes (`pi05_inference`, `pi05_interfaces`), with zero shell wrapper black boxes.
 - **Safety-First Hardware Bridge**: `robot.enabled: false` by default, zero auto-recovery of emergency/teach states without explicit operator service confirmation, and smooth minimum-jerk serial trajectory fitting (`60 Hz`).
@@ -27,17 +27,15 @@
 ## Benchmarks
 
 <div align="center">
-  <img src="assets/benchmark.png" alt="Ascend 310P1 vs Jetson AGX Orin Latency and Fidelity Benchmark" width="100%"/>
+  <img src="assets/benchmark.png" alt="Orange Pi AI Pro Ascend 310P1 Latency Breakdown and Quantization Fidelity" width="100%"/>
 </div>
 
-Measured under identical conditions (`224x224` dual camera views, `64` specialization text slots, `50`-point action horizon, `10` denoising steps; 3 warmup rounds + 30 timed runs):
+Measured on Orange Pi AI Pro (Ascend 310P1, `224x224` dual camera views, `64` specialization text slots, `50`-point action horizon, `10` denoising steps; 3 warmup rounds + 30 timed runs):
 
-| Platform | Precision Policy | Prefix (ms) | Action (ms) | Full Inference (ms) | Relative Speedup |
-| :--- | :--- | :---: | :---: | :---: | :---: |
-| **Orange Pi AI Pro (Ascend 310P1)** | **`ACT-W16A16`** | **106.112** | **80.545** | **189.967** | **Baseline (~2.98x vs Orin)** |
-| Orange Pi AI Pro (Ascend 310P1) | `FULL-W8A8` | 106.116 | 88.010 | 197.444 | +3.94% latency vs `ACT-W16A16` |
-| Jetson AGX Orin 64 GB (`MAXN`) | `FULL-W8A8` | — | — | 565.917 | 310P1 reduces latency by 66.43% |
-| Jetson AGX Orin 64 GB (`MAXN`) | `ACT-W16A16` | — | — | 604.595 | 310P1 reduces latency by 68.58% |
+| Platform | Precision Policy | Prefix (ms) | Action (ms) | Full Inference (ms) | Comparison |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **Orange Pi AI Pro (Ascend 310P1)** | **`ACT-W16A16`** | **106.112** | **80.545** | **189.967** | **Recommended (`-8.48%` action vs `FULL-W8A8`)** |
+| Orange Pi AI Pro (Ascend 310P1) | `FULL-W8A8` | 106.116 | 88.010 | 197.444 | `+3.94%` full latency vs `ACT-W16A16` |
 
 ---
 
