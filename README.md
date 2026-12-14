@@ -15,6 +15,10 @@
   <img src="https://img.shields.io/badge/License-Apache--2.0-334155?style=flat-square" alt="License"/>
 </p>
 
+<p>
+  <strong>English</strong> | <a href="./README_CN.md">简体中文</a>
+</p>
+
 </div>
 
 ---
@@ -185,6 +189,8 @@ pi05-ascend-robotics/
 │   └── pi05_inference/       # Thin ROS2 nodes & launch entry point
 ├── tests/                    # Offline unit tests (config, logger, trajectory, safety)
 ├── third_party/              # Retained OpenPI & acllite dependencies
+├── README.md                 # English documentation (default)
+├── README_CN.md              # Simplified Chinese documentation
 ├── CHANGELOG.md
 └── pyproject.toml
 ```
