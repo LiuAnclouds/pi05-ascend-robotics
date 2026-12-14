@@ -1,2 +1,4 @@
-# Quantization/export environment. ROS2 inference uses inference/requirements.txt.
--r quantization/requirements.txt
+# Runtime dependencies for Ascend inference nodes (NumPy, OpenCV, rclpy come from ROS/CANN)
+pillow==12.3.0
+sentencepiece==0.2.2
+PyYAML>=6.0

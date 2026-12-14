@@ -1,152 +1,214 @@
-# Pi0.5 Ascend Robotics
+<div align="center">
 
-基于 Ascend 310P1 的 pi0.5 量化与机械臂部署工程，提供模型导出、昇腾离线模型（OM）执行，以及 ROS2 双摄观测、任务输入和 Piper 控制。
+<img src="assets/logo.svg" alt="Pi0.5 Ascend Robotics" width="680"/>
 
-## 一、部署方案与量化结果
+<p><strong>Real-time Pi0.5 Vision-Language-Action quantization, Ascend 310P1 NPU inference, and ROS2 Humble control for 6-DoF Piper manipulators.</strong></p>
 
-视觉与语言采用 W8A8，动作专家采用 W16A16，记为 **ACT-W16A16**。W 表示权重精度，A 表示激活精度，数字表示位数。八位计算用于线性层；注意力矩阵、归一化等运算保留对应的浮点精度。
+<p>
+  <img src="https://img.shields.io/badge/Hardware-Ascend_310P1-06b6d4?style=flat-square" alt="Ascend 310P1"/>
+  <img src="https://img.shields.io/badge/CANN-8.5.0-0ea5e9?style=flat-square" alt="CANN 8.5.0"/>
+  <img src="https://img.shields.io/badge/ROS2-Humble-10b981?style=flat-square" alt="ROS2 Humble"/>
+  <img src="https://img.shields.io/badge/License-Apache--2.0-334155?style=flat-square" alt="License"/>
+</p>
 
-| 模块 | 权重 | 激活 | 推理耗时 |
-|---|---|---|---:|
-| 视觉与语言 | INT8 | 动态 INT8 | 106.112 ms |
-| 动作专家，十步去噪 | FP16 | FP16 | 80.545 ms |
-| 完整推理 | — | — | **189.967 ms** |
+</div>
 
-完整推理包含模型输入输出传输和去噪更新，不含加载、图像预处理和机械臂执行。以上是双摄 224 × 224、64 个文本词元、50 点动作块的已验证测试数据。
+---
 
-| 指标 | ACT-W16A16 |
-|---|---:|
-| 全模型参数中 W8 占比 | **63.44%** |
-| 线性层权重中 W8 占比 | **84.22%** |
-| 矩阵运算输入激活中 A8 占比 | **62.34%** |
-| 相对浮点参考的平均余弦相似度 | **99.7938%** |
-| 夹爪平均绝对偏差 | **1.214 mm** |
-| 夹爪 P95 偏差 | **2.051 mm** |
+## Highlights
 
-同平台全模块八位方案（FULL-W8A8）为 197.444 ms。保留动作专家 FP16 后，完整推理耗时减少 **3.79%**。与 Orin 最快的实测配置相比，310P 耗时减少 **66.43%**。测试条件、完整误差与方案分析见[量化结果](docs/quantization.md)。
+- **Sub-190 ms End-to-End Inference**: Split-graph `ACT-W16A16` execution (`W8A8` vision-language prefix + FP16 device-resident Euler action loop) reaches **189.97 ms** on Orange Pi AI Pro (Ascend 310P1), **~2.98x faster (-66.43% latency)** than Jetson AGX Orin 64 GB (`565.92 ms`).
+- **High-Fidelity Hybrid Quantization**: Preserves `99.7938%` action cosine similarity and `1.214 mm` gripper MAE (`2.051 mm` P95) against FP16 across 144 real robot observations (`63.44%` total parameters and `84.22%` Linear weights in INT8).
+- **Decoupled Core & ROS2 Runtime**: Pure Python runtime (`pi05_ascend`) cleanly separated from ROS2 Humble transport nodes (`pi05_inference`, `pi05_interfaces`), with zero shell wrapper black boxes.
+- **Safety-First Hardware Bridge**: `robot.enabled: false` by default, zero auto-recovery of emergency/teach states without explicit operator service confirmation, and smooth minimum-jerk serial trajectory fitting (`60 Hz`).
 
-## 二、运行环境
+---
 
-| 项目 | 板端配置 |
-|---|---|
-| 硬件 | 香橙派，Ascend 310P1，ARM64 |
-| 系统 | openEuler 22.03 LTS-SP3，Linux 5.10.0+ |
-| 昇腾软件 | CANN 8.5.0；驱动包 26.0.t1 |
-| ROS2 | Humble，RoboStack ARM64 发行版 |
-| 推理环境 | `pi05_humble`，Python 3.11.17，NumPy 1.26.4 |
-| 导出环境 | `Pi05_ascend`，Python 3.10.21，PyTorch 2.5.1 |
-| 机械臂 | Piper SDK 0.6.2，python-can 4.6.1 |
+## Benchmarks
 
-完整环境创建与首次构建步骤见[环境配置](docs/environment.md)。推理与导出使用独立环境，CANN 和设备驱动由目标板系统提供。
+<div align="center">
+  <img src="assets/benchmark.svg" alt="Ascend 310P1 vs Jetson AGX Orin Latency Benchmark" width="760"/>
+</div>
 
-## 三、安装与启动
+Measured under identical conditions (`224x224` dual camera views, `64` specialization text slots, `50`-point action horizon, `10` denoising steps; 3 warmup rounds + 30 timed runs):
 
-### 1. 获取源码与模型
+| Platform | Precision Policy | Prefix (ms) | Action (ms) | Full Inference (ms) | Relative Speedup |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **Orange Pi AI Pro (Ascend 310P1)** | **`ACT-W16A16`** | **106.112** | **80.545** | **189.967** | **Baseline (~2.98x vs Orin)** |
+| Orange Pi AI Pro (Ascend 310P1) | `FULL-W8A8` | 106.116 | 88.010 | 197.444 | +3.94% latency vs `ACT-W16A16` |
+| Jetson AGX Orin 64 GB (`MAXN`) | `FULL-W8A8` | — | — | 565.917 | 310P1 reduces latency by 66.43% |
+| Jetson AGX Orin 64 GB (`MAXN`) | `ACT-W16A16` | — | — | 604.595 | 310P1 reduces latency by 68.58% |
 
-```bash
-git clone https://github.com/LiuAnclouds/pi05-ascend-robotics.git
-cd pi05-ascend-robotics
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph ROS2["ROS2 Humble Runtime (ros2/)"]
+        P["pi05_prompt<br/>/pi05/prompt"]
+        V["pi05_video<br/>/pi05/video/{front,wrist}"]
+        I["pi05_inference<br/>Shared-Memory Worker"]
+        R["pi05_robot (Opt-In)<br/>CAN / Piper Bridge"]
+    end
+
+    subgraph Core["Pure Python Core (src/pi05_ascend/)"]
+        Pre["observation_builder<br/>Resize + SentencePiece"]
+        NPU["om_policy / rtc<br/>Part1 (W8A8) + Part2 (FP16 Euler)"]
+        Traj["motion/trajectory<br/>Min-Jerk Fit + Step Limit"]
+    end
+
+    P --> I
+    V --> I
+    I <--> Pre
+    Pre <--> NPU
+    I -->|/pi05/action_chunk & RTC| R
+    R <--> Traj
+    R -->|/joint_states| I
 ```
 
-将配套模型放到以下位置。模型权重与 OM 文件单独分发。
+---
 
-| 资源 | 路径 |
-|---|---|
-| 视觉语言 OM | `config/models/om/part1.om` |
-| 串行动作 OM，含 FP16 去噪更新输出 | `config/models/om/part2.om` |
-| 分词器 | `config/models/tokenizer.model` |
-| 归一化统计 | `config/norm_stats.json` |
-| RTC 配套资源，使用 RTC 时提供 | `config/models/rtc/` |
+## Quick Start (Orange Pi Ascend 310P1)
 
-当前串行执行使用设备上的 FP16 去噪更新。`part2.om` 需要同时输出动作速度和下一步动作状态；[模型导出](docs/quantization.md#四模型导出)给出生成方法。
+### 1. Activate Environment & Install Checkout Package
 
-### 2. 首次构建
-
-先按[环境配置](docs/environment.md)创建 `pi05_humble`。在项目根目录执行：
-
-```bash
-source /usr/local/Ascend/ascend-toolkit/latest/set_env.sh
-conda activate pi05_humble
-export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:$LD_LIBRARY_PATH"
-python -m pip install --no-deps -e .
-colcon --log-base outputs/ros2/log build \
-  --build-base outputs/ros2/build \
-  --install-base outputs/ros2/install \
-  --base-paths inference/ros2 inference/ros2_interfaces \
-  --symlink-install
-```
-
-`outputs/ros2/` 保存 ROS2 构建与安装产物。`--symlink-install` 让安装结果引用源码，日常修改 Python 文件后可直接使用；更改消息定义和入口配置后需要重新构建。
-
-### 3. 启动推理
-
-每个新终端先加载环境，并进入项目根目录：
+Prerequisites: pre-configured `pi05_humble` Conda environment (`Python 3.11`, `rclpy`, `numpy`, `opencv-python-headless`, `pillow`, `sentencepiece`, `PyYAML`) and Huawei `CANN 8.5.0` toolkit installed on the Orange Pi host.
 
 ```bash
 source /usr/local/Ascend/ascend-toolkit/latest/set_env.sh
 conda activate pi05_humble
 export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:$LD_LIBRARY_PATH"
-source outputs/ros2/install/setup.bash
-ros2 launch pi05_inference inference.launch.py
+
+# Editable install keeps configuration and model resolution anchored to this checkout
+python -m pip install --no-deps --no-build-isolation -e .
 ```
 
-公开配置默认 `robot.enabled: false`，启动双摄与推理节点。连接实机时，将 `config/config.yaml` 中的 `robot.enabled` 改为 `true`，配置 CAN：
+### 2. Validate Configuration & Run Inference-Only NPU Smoke Test
+
+> [!NOTE]
+> `robot.enabled` stays `false` in [`config/config.yaml`](config/config.yaml). `--check` validates configuration and asset presence, while `--smoke-test` executes an **inference-only** dual-OM pass on dummy inputs (`(240, 320, 3)` zero frames) and never opens cameras, ROS2 topics, SocketCAN, or Piper hardware.
 
 ```bash
-sudo bash activate_can.sh can0
+python -m pi05_ascend --config config/config.yaml --check
+python -m pi05_ascend --config config/config.yaml --smoke-test
 ```
 
-再使用同一条推理启动命令，启动程序会加入机械臂节点并发布实测状态。关闭实机控制时，状态由外部 `/joint_states` 发布器提供。
-
-### 4. 输入与切换任务
-
-在另一个已加载同一环境的终端中运行：
-
-```bash
-ros2 run pi05_inference prompt_node
-```
-
-输入任务并按回车，例如：
+Verified Ascend 310P1 output (paths reflect the local checkout):
 
 ```text
-Pick up the blue cylindrical box and place it in the white square basket.
+00:02:00 | INFO     | cli            | Config verified | path=/root/moonxkj/pi05-ascend-robotics/config/config.yaml mode=serial robot.enabled=false log_level=INFO
+00:02:00 | INFO     | cli            | Asset ready | part1_om   /root/moonxkj/pi05-ascend-robotics/config/models/om/part1.om (3.14 GiB)
+00:02:00 | INFO     | cli            | Asset ready | part2_om   /root/moonxkj/pi05-ascend-robotics/config/models/om/part2.om (601.8 MiB)
+00:02:00 | INFO     | cli            | Asset ready | tokenizer  /root/moonxkj/pi05-ascend-robotics/config/models/tokenizer.model (4.1 MiB)
+00:02:00 | INFO     | cli            | Asset ready | stats      /root/moonxkj/pi05-ascend-robotics/config/norm_stats.json (1.8 KiB)
+00:02:01 | INFO     | cli            | Runtime modules | present=[numpy, yaml, PIL, cv2, sentencepiece, acl, rclpy] optional_absent=[]
+00:02:01 | INFO     | cli            | Config valid; NPU inference ready | next: ros2 launch pi05_inference inference.launch.py config:=/root/moonxkj/pi05-ascend-robotics/config/config.yaml
+00:02:02 | INFO     | cli            | Starting NPU smoke test | mode=serial device_euler=True robot.enabled=false (CAN closed)
+00:02:31 | INFO     | cli            | OM pair loaded | euler=FP16 on NPU prefix_inputs=6
+00:02:32 | INFO     | cli            | NPU smoke test passed | prefix=104.84ms total=184.93ms shape=(50, 7) finite=True
 ```
 
-出现 `Prompt changed:` 表示发布成功。继续输入下一行即可切换任务。串行模式会完成当前动作块，下一块使用最新任务；旧任务尚未返回的预测会被丢弃。
+### 3. Build & Launch ROS2 Inference Nodes
 
-## 四、执行与参数
+```bash
+colcon build --base-paths ros2
+source install/setup.bash
 
-当前默认使用 `serial`（串行）：读取最新观测，预测 50 点，对六关节拟合并限制相邻目标角度，逐点发送，完成后再预测下一块。夹爪保留模型输出，执行范围由 Piper SDK 限制。
+# Prediction-only launch (robot.enabled: false; expects /joint_states from an external publisher)
+ros2 launch pi05_inference inference.launch.py config:=config/config.yaml
+```
 
-| 参数 | 功能 |
-|---|---|
-| `execution.serial.command_hz` | Piper 目标发送频率；当前 60 Hz，50 点约 0.83 秒 |
-| `robot.state_publish_hz` | 实测关节与夹爪状态的发布频率；当前 50 Hz |
-| `robot.motion_speed` | SDK 运动速度比例，范围 1–100；当前 80 |
-| `trajectory_fit.jerk_penalty_weight` | 抑制关节轨迹的急剧变化；当前 0.20 |
-| `trajectory_fit.terminal_preserve_points` | 末段根据运动方向减少拟合改动的点数；当前 10 |
-| `trajectory_fit.jitter_range_deg` | J1–J6 五点窗口内的小幅抖动范围 |
-| `trajectory_fit.jitter_net_ratio` | 判断反复变化时，首尾净变化与总变化量的比例上限 |
-| `trajectory_fit.max_joint_step_deg` | 每个关节相邻发送目标的最大角度差；当前 1.75° |
+Send task instructions from a second terminal:
 
-拟合与抖动处理只作用于 J1–J6。每步角度限制的第一个参考是当前实测位置，后续参考上一条发送目标。完整配置和 ROS2 接口见[运行说明](docs/runtime.md)。
+```bash
+source install/setup.bash
+ros2 run pi05_inference prompt_node --ros-args -p config_file:=config/config.yaml
+```
 
-RTC（执行期间重新预测）实现保留在源码中，可通过 `execution.mode: rtc` 选择，需要配套的动作 OM 和梯度分片。当前串行 OM 含专用去噪输出，切换模式时也应切换对应模型文件。
+For physical Piper arm operation, bring up host SocketCAN at `1 Mbps` natively first, then set `robot.enabled: true` in `config/config.yaml`:
 
-## 五、工程结构
+```bash
+sudo python3 -m pi05_ascend.motion.can_interface can0
+# Or using standard iproute2 directly:
+# sudo ip link set dev can0 type can bitrate 1000000 && sudo ip link set dev can0 up
+```
 
-| 目录 | 内容 |
-|---|---|
-| `config/` | 运行配置、归一化统计与模型资源路径 |
-| `inference/core/` | 昇腾执行、观测处理、轨迹处理、RTC 和运行记录 |
-| `inference/ros2/` | Prompt、双摄、推理与机械臂四个节点 |
-| `inference/ros2_interfaces/` | RTC 消息定义 |
-| `quantization/` | PyTorch 转换、ONNX 适配、OM 编译和算子实现 |
-| `include/` | 项目公共路径 |
-| `third_party/` | 配套 OpenPI 和 ACLLite 源码及许可证 |
-| `docs/` | 环境、运行和量化说明 |
-| `outputs/` | 本地构建与运行产物，不提交 Git |
+---
 
-## 六、许可证
+## Configuration
 
-本工程采用 [Apache-2.0](LICENSE)。OpenPI、Gemma 和 ACLLite 的许可及修改说明见[第三方组件](THIRD_PARTY.md)。模型和分词器按对应资源的许可证使用。
+Essential runtime parameters live in [`config/config.yaml`](config/config.yaml); internal ROS2 topic endpoints, joint ordering, and service paths have built-in defaults in [`src/pi05_ascend/config.py`](src/pi05_ascend/config.py) and can still be overridden in YAML when needed.
+
+| Section | Key | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `logging` | `level` | `INFO` | Terminal severity (`DEBUG` enables full 7-axis joint tables) |
+| `model` | `part1_om`, `part2_om` | `config/models/om/*.om` | Split Ascend OM graph paths |
+| `camera` | `front_device`, `wrist_device` | `/dev/video0`, `/dev/video2` | V4L2 camera device paths (`320x240 @ 30 Hz`) |
+| `robot` | `enabled` | `false` | Safety lock; must be `true` only with arm supervision |
+| `robot` | `can_interface`, `motion_speed` | `can0`, `80` | SocketCAN device and Piper speed percentage (`1-100`) |
+| `execution` | `mode` | `serial` | Schedule mode: `serial` (`60 Hz`) or `rtc` (`100 Hz`) |
+
+CLI flags (`pi05-ascend` / `python -m pi05_ascend`):
+
+| Flag | Description |
+| :--- | :--- |
+| `--config PATH` | Path to YAML configuration (default: `config/config.yaml`) |
+| `--check` | Validate YAML schema, model assets, and Python/ROS modules |
+| `--smoke-test` | Load dual OM graphs on Ascend NPU and run one dummy inference |
+| `--debug` | Override log verbosity to `DEBUG` |
+| `--no-color` | Disable ANSI colors (`NO_COLOR` env var also supported) |
+| `--version` | Print installed package version |
+
+---
+
+## Model Export & Quantization Pipeline
+
+Use a separate PyTorch export environment (`requirements-export.txt`, Python 3.10) to regenerate ONNX graphs and compile CANN OM binaries with the custom Ascend C/C++ operators in `src/pi05_ascend/quantization/om/kernels/`:
+
+```bash
+python -m pip install -r requirements-export.txt
+python -m pi05_ascend.download_models --repo <owner/model-bundle> --weights
+pi05-export-onnx --part 1 --precision w8a8 --input data/part1.pt --output outputs/part1.onnx
+pi05-export-onnx --part 2 --precision w8a8 --action-precision fp16 --serial-euler-state --input data/part2.pt --output outputs/part2.onnx
+pi05-export-om --part 1 --input outputs/part1.onnx --output config/models/om/part1.om
+pi05-export-om --part 2 --input outputs/part2_serial_euler.onnx --output config/models/om/part2.om
+```
+
+---
+
+## Project Layout
+
+```text
+pi05-ascend-robotics/
+├── assets/                   # Brand logo and benchmark charts
+├── config/
+│   ├── config.yaml           # Grouped user configuration (robot.enabled: false)
+│   ├── norm_stats.json       # Action/state quantile normalization bounds
+│   └── models/               # Runtime OM graphs & SentencePiece tokenizer (gitignored)
+├── src/pi05_ascend/          # Pure Python runtime & quantization core
+│   ├── cli.py                # Unified CLI (--check / --smoke-test / --debug)
+│   ├── config.py             # Typed YAML validator & built-in defaults
+│   ├── constants.py          # Dynamic workspace root & contract constants
+│   ├── logger.py             # ANSI-colored leveled stderr logger
+│   ├── backends/             # ACL executor & paired OM policy
+│   ├── motion/               # Minimum-jerk trajectory fit, Piper controller, CAN setup
+│   ├── observation/          # Camera streams & SentencePiece preprocessing
+│   ├── rtc/                  # On-device Euler & VJP guidance helpers
+│   ├── streaming/            # Action timeline & shared-memory worker
+│   ├── telemetry/            # Single-line log formatters & JSONL journal
+│   └── quantization/         # PyTorch/ONNX/CANN OM export & custom kernels
+├── ros2/
+│   ├── pi05_interfaces/      # Typed RTC ROS2 message definitions
+│   └── pi05_inference/       # Thin ROS2 nodes & launch entry point
+├── tests/                    # Offline unit tests (config, logger, trajectory, safety)
+├── third_party/              # Retained OpenPI & acllite dependencies
+├── CHANGELOG.md
+└── pyproject.toml
+```
+
+---
+
+## License & Third-Party Notices
+
+Licensed under the [Apache License 2.0](LICENSE). Upstream dependencies and attributions are documented in [THIRD_PARTY.md](THIRD_PARTY.md).

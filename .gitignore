@@ -1,10 +1,16 @@
-# Generated model assets, observations and logs stay on the deployment host.
+# Generated model assets, observations, builds, and logs stay on the deployment host.
 /config/models/**/*.om
 /config/models/**/*.safetensors
 /config/models/tokenizer.model
 /data/
 /outputs/
 /checkpoint/
+/build/
+/install/
+/log/
+/ros2/build/
+/ros2/install/
+/ros2/log/
 __pycache__/
 *.py[cod]
 *.log
