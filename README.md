@@ -1,6 +1,10 @@
 <div align="center">
 
-<img src="assets/banner.png" alt="Pi0.5 Ascend Robotics" width="100%"/>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg">
+  <img alt="Pi0.5 Ascend Robotics" src="assets/logo-light.svg" width="360">
+</picture>
 
 <p><strong>Real-time Pi0.5 Vision-Language-Action quantization, Ascend 310P1 NPU inference, and ROS2 Humble control for 6-DoF Piper manipulators.</strong></p>
 
@@ -27,10 +31,10 @@
 ## Benchmarks
 
 <div align="center">
-  <img src="assets/benchmark.png" alt="Orange Pi AI Pro Ascend 310P1 Latency Breakdown and Quantization Fidelity" width="100%"/>
+  <img src="assets/benchmark.png" alt="Orange Pi AI Pro Ascend 310P1 Latency Breakdown and Quantization Fidelity" width="95%"/>
 </div>
 
-Measured on Orange Pi AI Pro (Ascend 310P1, `224x224` dual camera views, `64` specialization text slots, `50`-point action horizon, `10` denoising steps; 3 warmup rounds + 30 timed runs):
+Measured on Orange Pi AI Pro (Ascend 310P1, `224x224` dual camera views, `64` specialization text slots, `50`-point action horizon, `10` denoising steps; 3 warmup rounds + 30 timed runs; `1.214 mm` gripper MAE / `2.051 mm` P95 vs FP16 across 144 real observations):
 
 | Platform | Precision Policy | Prefix (ms) | Action (ms) | Full Inference (ms) | Comparison |
 | :--- | :--- | :---: | :---: | :---: | :--- |
@@ -42,7 +46,7 @@ Measured on Orange Pi AI Pro (Ascend 310P1, `224x224` dual camera views, `64` sp
 ## Architecture
 
 <div align="center">
-  <img src="assets/architecture.png" alt="Pi0.5 Ascend Robotics System Architecture" width="100%"/>
+  <img src="assets/architecture.png" alt="Pi0.5 Ascend Robotics System Architecture" width="95%"/>
 </div>
 
 ---
@@ -159,7 +163,7 @@ pi05-export-om --part 2 --input outputs/part2_serial_euler.onnx --output config/
 
 ```text
 pi05-ascend-robotics/
-├── assets/                   # Hero banner, benchmark plot, and system architecture diagram
+├── assets/                   # Project logo, benchmark plots, and system architecture diagram
 ├── config/
 │   ├── config.yaml           # Grouped user configuration (robot.enabled: false)
 │   ├── norm_stats.json       # Action/state quantile normalization bounds

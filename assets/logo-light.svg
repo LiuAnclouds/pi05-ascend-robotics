@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 92" width="360" height="92" role="img" aria-label="Pi0.5 Ascend">
+  <!-- Minimalist geometric pi-bridge mark -->
+  <g transform="translate(8, 12)">
+    <rect x="6" y="10" width="56" height="10" rx="5" fill="#2563EB"/>
+    <path d="M18 20 L18 58" stroke="#0F172A" stroke-width="9" stroke-linecap="round"/>
+    <path d="M46 20 L46 46 C46 54 52 57 59 55" fill="none" stroke="#0D9488" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="59" cy="15" r="5" fill="#0D9488"/>
+  </g>
+  <!-- Clean geometric wordmark -->
+  <text x="84" y="59" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="40" font-weight="700" letter-spacing="-1">
+    <tspan fill="#2563EB">Pi0.5</tspan><tspan fill="#0F172A"> Ascend</tspan>
+  </text>
+</svg>
