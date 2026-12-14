@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="assets/logo.svg" alt="Pi0.5 Ascend Robotics" width="680"/>
+<img src="assets/banner.png" alt="Pi0.5 Ascend Robotics" width="100%"/>
 
 <p><strong>Real-time Pi0.5 Vision-Language-Action quantization, Ascend 310P1 NPU inference, and ROS2 Humble control for 6-DoF Piper manipulators.</strong></p>
 
 <p>
-  <img src="https://img.shields.io/badge/Hardware-Ascend_310P1-06b6d4?style=flat-square" alt="Ascend 310P1"/>
-  <img src="https://img.shields.io/badge/CANN-8.5.0-0ea5e9?style=flat-square" alt="CANN 8.5.0"/>
-  <img src="https://img.shields.io/badge/ROS2-Humble-10b981?style=flat-square" alt="ROS2 Humble"/>
+  <img src="https://img.shields.io/badge/Hardware-Ascend_310P1-1D4ED8?style=flat-square" alt="Ascend 310P1"/>
+  <img src="https://img.shields.io/badge/CANN-8.5.0-0284C7?style=flat-square" alt="CANN 8.5.0"/>
+  <img src="https://img.shields.io/badge/ROS2-Humble-0D9488?style=flat-square" alt="ROS2 Humble"/>
   <img src="https://img.shields.io/badge/License-Apache--2.0-334155?style=flat-square" alt="License"/>
 </p>
 
@@ -27,7 +27,7 @@
 ## Benchmarks
 
 <div align="center">
-  <img src="assets/benchmark.svg" alt="Ascend 310P1 vs Jetson AGX Orin Latency Benchmark" width="760"/>
+  <img src="assets/benchmark.png" alt="Ascend 310P1 vs Jetson AGX Orin Latency and Fidelity Benchmark" width="100%"/>
 </div>
 
 Measured under identical conditions (`224x224` dual camera views, `64` specialization text slots, `50`-point action horizon, `10` denoising steps; 3 warmup rounds + 30 timed runs):
@@ -43,29 +43,9 @@ Measured under identical conditions (`224x224` dual camera views, `64` specializ
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    subgraph ROS2["ROS2 Humble Runtime (ros2/)"]
-        P["pi05_prompt<br/>/pi05/prompt"]
-        V["pi05_video<br/>/pi05/video/{front,wrist}"]
-        I["pi05_inference<br/>Shared-Memory Worker"]
-        R["pi05_robot (Opt-In)<br/>CAN / Piper Bridge"]
-    end
-
-    subgraph Core["Pure Python Core (src/pi05_ascend/)"]
-        Pre["observation_builder<br/>Resize + SentencePiece"]
-        NPU["om_policy / rtc<br/>Part1 (W8A8) + Part2 (FP16 Euler)"]
-        Traj["motion/trajectory<br/>Min-Jerk Fit + Step Limit"]
-    end
-
-    P --> I
-    V --> I
-    I <--> Pre
-    Pre <--> NPU
-    I -->|/pi05/action_chunk & RTC| R
-    R <--> Traj
-    R -->|/joint_states| I
-```
+<div align="center">
+  <img src="assets/architecture.png" alt="Pi0.5 Ascend Robotics System Architecture" width="100%"/>
+</div>
 
 ---
 
@@ -181,7 +161,7 @@ pi05-export-om --part 2 --input outputs/part2_serial_euler.onnx --output config/
 
 ```text
 pi05-ascend-robotics/
-├── assets/                   # Brand logo and benchmark charts
+├── assets/                   # Hero banner, benchmark plot, and system architecture diagram
 ├── config/
 │   ├── config.yaml           # Grouped user configuration (robot.enabled: false)
 │   ├── norm_stats.json       # Action/state quantile normalization bounds
